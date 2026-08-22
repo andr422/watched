@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14121b">
+<meta name="description" content="Личный дневник просмотров: фильмы, сериалы и мультфильмы с оценками, комментариями и постерами. Работает офлайн, данные хранятся только на вашем устройстве.">
+<title>Мой кинодневник</title>
+
+<!-- установка как приложение -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Кинодневник">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="color-scheme" content="light dark">
+<style>
+:root{
+  --bg:#f6f4f9; --bg2:#ffffff; --card:#ffffff; --line:#e4e0ec; --line2:#d3cddf;
+  --text:#221d2b; --muted:#736c82; --accent:#7c5cff; --accent2:#ff6ba6;
+  --good:#2fa06a; --warn:#e0a10a; --bad:#e2544b;
+  --shadow:0 2px 6px rgba(40,30,70,.06), 0 14px 32px rgba(40,30,70,.08);
+  --r:16px;
+}
+:root[data-theme="dark"]{
+  --bg:#14121b; --bg2:#1c1926; --card:#1c1926; --line:#2c2739; --line2:#3a3350;
+  --text:#eeeaf6; --muted:#9a92ad; --accent:#9b82ff; --accent2:#ff86b6;
+  --good:#4ec38a; --warn:#f0bb3c; --bad:#ff7a70;
+  --shadow:0 2px 6px rgba(0,0,0,.3), 0 14px 34px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--text); min-height:100vh;
+  font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  -webkit-text-size-adjust:100%;
+}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--accent)}
+
+/* ---------- шапка ---------- */
+header{
+  position:sticky; top:0; z-index:30; background:var(--bg2);
+  border-bottom:1px solid var(--line);
+  padding:calc(10px + env(safe-area-inset-top)) 14px 0;
+}
+.top{display:flex;align-items:center;gap:10px;max-width:1180px;margin:0 auto}
+.logo{font-weight:700;font-size:18px;letter-spacing:-.02em;display:flex;align-items:center;gap:8px;margin-right:auto}
+.logo span{font-size:20px}
+.iconbtn{
+  border:1px solid var(--line2); background:transparent; border-radius:10px;
+  width:38px;height:38px;display:grid;place-items:center;font-size:17px;
+}
+.iconbtn:hover{border-color:var(--accent)}
+.btn{
+  border:none;border-radius:11px;padding:9px 16px;font-weight:600;
+  background:var(--accent);color:#fff;
+}
+.btn:hover{filter:brightness(1.08)}
+.btn.ghost{background:transparent;border:1px solid var(--line2);color:var(--text)}
+.btn.danger{background:var(--bad)}
+.tabs{display:flex;gap:4px;max-width:1180px;margin:10px auto 0;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{
+  border:none;background:transparent;padding:9px 14px 12px;font-weight:600;color:var(--muted);
+  border-bottom:2px solid transparent;white-space:nowrap;
+}
+.tab.active{color:var(--text);border-bottom-color:var(--accent)}
+.tab small{
+  display:inline-block;margin-left:6px;background:var(--line);color:var(--muted);
+  border-radius:20px;padding:1px 7px;font-size:11px;font-weight:700;vertical-align:1px;
+}
+.tab.active small{background:var(--accent);color:#fff}
+
+/* ---------- панель фильтров ---------- */
+.wrap{max-width:1180px;margin:0 auto;padding:14px;
+  padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.search{
+  flex:1 1 220px;min-width:0;display:flex;align-items:center;gap:8px;background:var(--card);
+  border:1px solid var(--line);border-radius:11px;padding:0 12px;height:40px;
+}
+.search input{flex:1;min-width:0;border:none;background:transparent;outline:none;height:100%}
+select.f{
+  height:40px;border:1px solid var(--line);background:var(--card);border-radius:11px;padding:0 10px;
+}
+.stats{
+  display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;
+}
+.stat{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--r);
+  padding:10px 14px;min-width:104px;
+}
+.stat b{display:block;font-size:20px;line-height:1.2}
+.stat span{font-size:12px;color:var(--muted)}
+
+/* ---------- сетка карточек ---------- */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:14px}
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--r);
+  overflow:hidden;box-shadow:var(--shadow);display:flex;flex-direction:column;
+  cursor:pointer;transition:transform .12s ease, border-color .12s ease;
+  position:relative;
+}
+.card:hover{transform:translateY(-3px);border-color:var(--line2)}
+.poster{aspect-ratio:2/3;background:linear-gradient(160deg,var(--line),var(--bg));position:relative;overflow:hidden}
+.poster img{width:100%;height:100%;object-fit:cover;display:block}
+.poster .ph{width:100%;height:100%;display:grid;place-items:center;font-size:40px;opacity:.45}
+.badge{
+  position:absolute;top:8px;right:8px;background:rgba(15,12,24,.82);color:#fff;
+  border-radius:9px;padding:3px 8px;font-weight:700;font-size:13px;backdrop-filter:blur(4px);
+}
+.badge.g{color:#7ee9b0} .badge.y{color:#ffd772} .badge.r{color:#ff9c94}
+.flag{position:absolute;top:8px;left:8px;font-size:15px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5))}
+.cbody{padding:10px 11px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
+.ctitle{font-weight:600;line-height:1.25;font-size:14px;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cmeta{font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:auto;padding-top:4px}
+.chip{font-size:11px;background:var(--bg);border:1px solid var(--line);border-radius:20px;padding:2px 8px;color:var(--muted)}
+.chip.st{border-color:var(--accent);color:var(--accent)}
+.empty{
+  grid-column:1/-1;text-align:center;padding:60px 20px;color:var(--muted);
+  border:1.5px dashed var(--line2);border-radius:var(--r);
+}
+.empty div{font-size:40px;margin-bottom:10px}
+
+/* ---------- модалка ---------- */
+.overlay{
+  position:fixed;inset:0;background:rgba(18,14,28,.55);backdrop-filter:blur(3px);
+  z-index:60;display:none;align-items:flex-start;justify-content:center;overflow-y:auto;padding:24px 12px;
+}
+.overlay.open{display:flex}
+.modal{
+  background:var(--bg2);border:1px solid var(--line);border-radius:20px;width:100%;max-width:680px;
+  box-shadow:var(--shadow);animation:pop .16s ease;
+}
+@keyframes pop{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+.mhead{
+  display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line);
+  position:sticky;top:0;background:var(--bg2);border-radius:20px 20px 0 0;z-index:2;
+}
+.mhead h2{margin:0;font-size:17px;flex:1}
+.mbody{padding:18px}
+.mfoot{
+  display:flex;gap:10px;padding:14px 18px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--line);
+  position:sticky;bottom:0;background:var(--bg2);border-radius:0 0 20px 20px;
+}
+.mfoot .btn{flex:1}
+.field{margin-bottom:15px}
+.field>label{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:6px}
+.inp{
+  width:100%;height:42px;border:1px solid var(--line2);background:var(--card);
+  border-radius:11px;padding:0 12px;outline:none;
+}
+textarea.inp{height:auto;min-height:82px;padding:10px 12px;resize:vertical;line-height:1.45}
+.inp:focus{border-color:var(--accent)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>*{flex:1;min-width:130px}
+.opts{display:flex;flex-wrap:wrap;gap:7px}
+.opt{
+  border:1px solid var(--line2);background:var(--card);border-radius:11px;padding:8px 13px;
+  font-size:13.5px;display:flex;align-items:center;gap:6px;
+}
+.opt.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.rate{display:flex;flex-wrap:wrap;gap:5px}
+.rate button{
+  width:38px;height:38px;border-radius:10px;border:1px solid var(--line2);
+  background:var(--card);font-weight:600;
+}
+.rate button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.rate button.clr{width:auto;padding:0 12px;color:var(--muted);font-weight:500}
+.season{
+  display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;
+  border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;background:var(--card);
+}
+.season .f2{flex:1;min-width:110px}
+.season .f2 label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px}
+.season .f2 input{width:100%;height:38px;border:1px solid var(--line2);background:var(--bg2);border-radius:9px;padding:0 9px;outline:none}
+.season .del{border:none;background:transparent;font-size:18px;color:var(--bad);height:38px;padding:0 6px}
+.drop{
+  border:1.5px dashed var(--line2);border-radius:13px;padding:16px;text-align:center;
+  color:var(--muted);font-size:13px;cursor:pointer;background:var(--card);
+}
+.drop.hover{border-color:var(--accent);color:var(--accent)}
+.preview{position:relative;display:inline-block}
+.preview img{max-height:190px;border-radius:12px;display:block;border:1px solid var(--line)}
+.preview button{
+  position:absolute;top:-8px;right:-8px;width:26px;height:26px;border-radius:50%;
+  border:none;background:var(--bad);color:#fff;font-size:14px;line-height:1;
+}
+.hint{font-size:12px;color:var(--muted);margin-top:6px}
+.hide{display:none!important}
+.toast{
+  position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);
+  background:var(--text);color:var(--bg2);padding:11px 18px;border-radius:11px;
+  font-size:14px;font-weight:500;opacity:0;pointer-events:none;transition:.22s;z-index:100;
+}
+.toast.show{opacity:1;transform:translateX(-50%)}
+.fab{
+  position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;
+  border:none;background:var(--accent);color:#fff;font-size:28px;line-height:1;
+  box-shadow:0 8px 24px rgba(90,60,220,.4);z-index:25;display:none;
+}
+.detail dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:14px}
+.detail dt{color:var(--muted);font-size:13px}
+.detail dd{margin:0}
+.detail .cmt{
+  background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;
+  margin-top:14px;white-space:pre-wrap;line-height:1.5;
+}
+.detail img.big{width:100%;max-height:340px;object-fit:contain;border-radius:14px;margin-bottom:14px;background:var(--card)}
+.bigrate{font-size:30px;font-weight:700;line-height:1}
+@media(max-width:640px){
+  .wrap{padding:12px}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:11px}
+  .add-desktop{display:none}
+  .fab{display:grid;place-items:center}
+  .modal{border-radius:16px}
+  .stat{flex:1;min-width:88px;padding:9px 11px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="logo"><span>🎬</span> Кинодневник</div>
+    <button class="iconbtn" id="themeBtn" title="Тема">🌙</button>
+    <button class="iconbtn" id="menuBtn" title="Данные">⋯</button>
+    <button class="btn add-desktop" id="addBtn">+ Добавить</button>
+  </div>
+  <nav class="tabs" id="tabs"></nav>
+</header>
+
+<div class="wrap">
+  <div class="toolbar">
+    <div class="search">
+      <span>🔎</span>
+      <input id="q" type="search" placeholder="Название, комментарий, тег…">
+    </div>
+    <select class="f" id="fWho">
+      <option value="">С кем — все</option>
+      <option value="alone">Одна</option>
+      <option value="husband">С мужем</option>
+      <option value="child">С ребёнком</option>
+      <option value="company">В компании</option>
+    </select>
+    <select class="f" id="fWhere">
+      <option value="">Где — все</option>
+      <option value="laptop">Ноутбук</option>
+      <option value="projector">Проектор</option>
+      <option value="cinema">Кинотеатр</option>
+    </select>
+    <select class="f" id="fStatus">
+      <option value="">Статус — все</option>
+      <option value="done">Просмотрено</option>
+      <option value="watching">Смотрю</option>
+      <option value="dropped">Брошено</option>
+      <option value="planned">Хочу посмотреть</option>
+    </select>
+    <select class="f" id="sort">
+      <option value="added">Сначала новые</option>
+      <option value="date">По дате просмотра</option>
+      <option value="rating">По оценке</option>
+      <option value="title">По названию</option>
+    </select>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<button class="fab" id="fab">+</button>
+
+<!-- ФОРМА -->
+<div class="overlay" id="formOverlay">
+  <div class="modal">
+    <div class="mhead">
+      <h2 id="formTitle">Новая запись</h2>
+      <button class="iconbtn" data-close>✕</button>
+    </div>
+    <div class="mbody">
+      <div class="field">
+        <label>Название *</label>
+        <input class="inp" id="fTitle" placeholder="Например, Унесённые призраками">
+      </div>
+      <div class="field row">
+        <div>
+          <label>Раздел</label>
+          <select class="inp" id="fType">
+            <option value="movie">🎞 Фильм</option>
+            <option value="series">📺 Сериал</option>
+            <option value="cartoon">🧸 Мультфильм</option>
+          </select>
+        </div>
+        <div>
+          <label>Год выпуска</label>
+          <input class="inp" id="fYear" type="number" inputmode="numeric" min="1890" max="2100" placeholder="2001">
+        </div>
+        <div>
+          <label>Статус</label>
+          <select class="inp" id="fStatusIn">
+            <option value="done">Просмотрено</option>
+            <option value="watching">Смотрю</option>
+            <option value="dropped">Брошено</option>
+            <option value="planned">Хочу посмотреть</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Оценка из 10</label>
+        <div class="rate" id="fRate"></div>
+      </div>
+
+      <div class="field" id="dateSingle">
+        <label>Дата просмотра</label>
+        <input class="inp" id="fDate" type="date">
+      </div>
+
+      <div class="field hide" id="seasonsBlock">
+        <label>Сезоны: номер, начало и окончание просмотра</label>
+        <div id="seasons"></div>
+        <button class="btn ghost" type="button" id="addSeason">+ Сезон</button>
+      </div>
+
+      <div class="field">
+        <label>С кем смотрели</label>
+        <div class="opts" id="fWho2">
+          <button class="opt" type="button" data-v="alone">🙂 Одна</button>
+          <button class="opt" type="button" data-v="husband">💑 С мужем</button>
+          <button class="opt" type="button" data-v="child">🧒 С ребёнком</button>
+          <button class="opt" type="button" data-v="company">🎉 В компании</button>
+        </div>
+        <div class="hint">«С мужем» и «с ребёнком» можно выбрать вместе.</div>
+      </div>
+
+      <div class="field">
+        <label>Где смотрели</label>
+        <div class="opts" id="fWhere2">
+          <button class="opt" type="button" data-v="laptop">💻 Ноутбук</button>
+          <button class="opt" type="button" data-v="projector">📽 Проектор</button>
+          <button class="opt" type="button" data-v="cinema">🍿 Кинотеатр</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Ссылка на Кинопоиск</label>
+        <input class="inp" id="fUrl" type="url" placeholder="https://www.kinopoisk.ru/film/…">
+      </div>
+
+      <div class="field">
+        <label>Комментарий</label>
+        <textarea class="inp" id="fComment" placeholder="Впечатления, любимые сцены, кому советую…"></textarea>
+      </div>
+
+      <div class="field">
+        <label>Теги через запятую</label>
+        <input class="inp" id="fTags" placeholder="аниме, семейное, на новый год">
+      </div>
+
+      <div class="field">
+        <label>Картинка / постер</label>
+        <div class="drop" id="drop">Нажмите, перетащите файл или вставьте из буфера (Ctrl+V)</div>
+        <input type="file" id="file" accept="image/*" class="hide">
+        <div id="previewWrap" class="hide" style="margin-top:10px">
+          <div class="preview"><img id="preview" alt=""><button type="button" id="rmImg">✕</button></div>
+        </div>
+        <div class="hint">Картинка сжимается до ~600px и хранится прямо в браузере.</div>
+      </div>
+
+      <div class="field">
+        <div class="opts">
+          <button class="opt" type="button" id="fFav">⭐ Любимое</button>
+          <button class="opt" type="button" id="fRewatch">🔁 Пересматривала</button>
+        </div>
+      </div>
+    </div>
+    <div class="mfoot">
+      <button class="btn ghost" data-close>Отмена</button>
+      <button class="btn" id="saveBtn">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<!-- КАРТОЧКА -->
+<div class="overlay" id="viewOverlay">
+  <div class="modal">
+    <div class="mhead">
+      <h2 id="vTitle"></h2>
+      <button class="iconbtn" data-close>✕</button>
+    </div>
+    <div class="mbody detail" id="vBody"></div>
+    <div class="mfoot">
+      <button class="btn danger" id="vDelete" style="flex:0 0 auto">Удалить</button>
+      <button class="btn ghost" data-close>Закрыть</button>
+      <button class="btn" id="vEdit">Изменить</button>
+    </div>
+  </div>
+</div>
+
+<!-- ДАННЫЕ -->
+<div class="overlay" id="menuOverlay">
+  <div class="modal" style="max-width:440px">
+    <div class="mhead"><h2>Данные</h2><button class="iconbtn" data-close>✕</button></div>
+    <div class="mbody">
+      <div class="field" id="installBox">
+        <button class="btn" style="width:100%" id="installBtn">📲 Установить на телефон</button>
+        <div class="hint" id="installHint"></div>
+      </div>
+      <p style="margin-top:0;color:var(--muted);font-size:13.5px" id="storageInfo"></p>
+      <div class="field"><button class="btn ghost" style="width:100%" id="exportBtn">⬇️ Скачать резервную копию (JSON)</button></div>
+      <div class="field"><button class="btn ghost" style="width:100%" id="importBtn">⬆️ Загрузить из копии</button>
+        <input type="file" id="importFile" accept="application/json,.json" class="hide">
+        <div class="hint">Записи из файла добавятся к текущим; совпадающие по id — обновятся.</div>
+      </div>
+      <div class="field"><button class="btn danger" style="width:100%" id="clearBtn">Удалить все записи</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script>
+(function(){
+'use strict';
+
+/* ================= данные ================= */
+var KEY='cinediary.v1', THEME='cinediary.theme';
+var TYPES=[{id:'movie',name:'Фильмы',icon:'🎞'},{id:'series',name:'Сериалы',icon:'📺'},{id:'cartoon',name:'Мультфильмы',icon:'🧸'}];
+var WHO={alone:'🙂 одна',husband:'💑 с мужем',child:'🧒 с ребёнком',company:'🎉 в компании'};
+var WHERE={laptop:'💻 ноутбук',projector:'📽 проектор',cinema:'🍿 кинотеатр'};
+var STATUS={done:'Просмотрено',watching:'Смотрю',dropped:'Брошено',planned:'Хочу посмотреть'};
+
+/* безопасный доступ к хранилищу: если браузер его запретил — работаем в памяти */
+var mem={}, lsOk=true;
+try{ localStorage.setItem('__t','1'); localStorage.removeItem('__t'); }catch(e){ lsOk=false; }
+var LS={
+  get:function(k){ try{ return lsOk? localStorage.getItem(k) : (mem[k]||null); }catch(e){ return mem[k]||null; } },
+  set:function(k,v){ if(!lsOk){ mem[k]=v; return; } localStorage.setItem(k,v); }
+};
+
+var items=[];
+try{ items=JSON.parse(LS.get(KEY))||[]; }catch(e){ items=[]; }
+if(!Array.isArray(items)) items=[];
+
+function save(){
+  try{ LS.set(KEY, JSON.stringify(items)); return true; }
+  catch(e){
+    alert('Не удалось сохранить: в браузере кончилось место (обычно ~5 МБ).\nУдалите пару тяжёлых картинок или сделайте резервную копию и очистите старые записи.');
+    return false;
+  }
+}
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+function $(s){ return document.querySelector(s); }
+function el(t,c,txt){ var n=document.createElement(t); if(c)n.className=c; if(txt!=null)n.textContent=txt; return n; }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(m){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m];}); }
+
+var toastT;
+function toast(msg){
+  var t=$('#toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastT); toastT=setTimeout(function(){ t.classList.remove('show'); },2000);
+}
+function fmtDate(d){
+  if(!d) return '';
+  var p=String(d).split('-');
+  return p.length===3 ? p[2]+'.'+p[1]+'.'+p[0] : d;
+}
+/* дата, по которой сортируем и показываем: фильм — дата, сериал — последняя дата сезонов */
+function mainDate(it){
+  if(it.type==='series' && it.seasons && it.seasons.length){
+    var all=[];
+    it.seasons.forEach(function(s){ if(s.end)all.push(s.end); if(s.start)all.push(s.start); });
+    all.sort();
+    return all.length?all[all.length-1]:(it.date||'');
+  }
+  return it.date||'';
+}
+
+/* ================= состояние экрана ================= */
+var state={ type:'movie', q:'', who:'', where:'', status:'', sort:'added' };
+
+/* ================= тема ================= */
+function applyTheme(t){
+  document.documentElement.setAttribute('data-theme',t);
+  $('#themeBtn').textContent = t==='dark'?'☀️':'🌙';
+  var m=document.querySelector('meta[name=theme-color]');
+  if(m) m.setAttribute('content', t==='dark'?'#14121b':'#f6f4f9');
+}
+var savedTheme=LS.get(THEME);
+if(!savedTheme) savedTheme = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark':'light';
+applyTheme(savedTheme);
+$('#themeBtn').onclick=function(){
+  var t=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';
+  LS.set(THEME,t); applyTheme(t);
+};
+
+/* ================= вкладки ================= */
+function renderTabs(){
+  var nav=$('#tabs'); nav.innerHTML='';
+  TYPES.forEach(function(t){
+    var b=el('button','tab'+(state.type===t.id?' active':''));
+    b.innerHTML=t.icon+' '+t.name+' <small>'+items.filter(function(i){return i.type===t.id;}).length+'</small>';
+    b.onclick=function(){ state.type=t.id; renderTabs(); render(); };
+    nav.appendChild(b);
+  });
+}
+
+/* ================= фильтрация ================= */
+function visible(){
+  var q=state.q.trim().toLowerCase();
+  return items.filter(function(i){
+    if(i.type!==state.type) return false;
+    if(state.who && (i.who||[]).indexOf(state.who)<0) return false;
+    if(state.where && i.where!==state.where) return false;
+    if(state.status && (i.status||'done')!==state.status) return false;
+    if(q){
+      var hay=[i.title,i.comment,(i.tags||[]).join(' '),i.year].join(' ').toLowerCase();
+      if(hay.indexOf(q)<0) return false;
+    }
+    return true;
+  }).sort(function(a,b){
+    if(state.sort==='rating') return (b.rating||0)-(a.rating||0);
+    if(state.sort==='title')  return String(a.title).localeCompare(String(b.title),'ru');
+    if(state.sort==='date')   return (mainDate(b)||'').localeCompare(mainDate(a)||'');
+    return (b.createdAt||0)-(a.createdAt||0);
+  });
+}
+
+/* ================= статистика ================= */
+function renderStats(list){
+  var box=$('#stats'); box.innerHTML='';
+  var rated=list.filter(function(i){return i.rating;});
+  var avg=rated.length? (rated.reduce(function(s,i){return s+i.rating;},0)/rated.length).toFixed(1) : '—';
+  var year=new Date().getFullYear();
+  var thisYear=list.filter(function(i){ return (mainDate(i)||'').slice(0,4)==String(year); }).length;
+  var fav=list.filter(function(i){return i.fav;}).length;
+  [['Записей',list.length],['Средняя оценка',avg],['За '+year,thisYear],['Любимых',fav]].forEach(function(p){
+    var s=el('div','stat'); s.appendChild(el('b',null,String(p[1]))); s.appendChild(el('span',null,p[0])); box.appendChild(s);
+  });
+}
+
+/* ================= карточки ================= */
+function rateClass(r){ return r>=8?'g':r>=5?'y':'r'; }
+
+function render(){
+  var list=visible(), grid=$('#grid'); grid.innerHTML='';
+  renderStats(list);
+  if(!list.length){
+    var e=el('div','empty');
+    var has=items.filter(function(i){return i.type===state.type;}).length;
+    e.innerHTML='<div>🍿</div>'+(has?'Ничего не найдено — попробуйте изменить фильтры.':'Здесь пока пусто. Добавьте первый просмотр!');
+    grid.appendChild(e); return;
+  }
+  list.forEach(function(it){
+    var c=el('div','card'); c.onclick=function(){ openView(it.id); };
+    var p=el('div','poster');
+    if(it.img){ var im=new Image(); im.src=it.img; im.alt=it.title; p.appendChild(im); }
+    else { var ph=el('div','ph'); ph.textContent=(TYPES.filter(function(t){return t.id===it.type;})[0]||{}).icon||'🎬'; p.appendChild(ph); }
+    if(it.rating){ var b=el('div','badge '+rateClass(it.rating), it.rating+'/10'); p.appendChild(b); }
+    var flags=(it.fav?'⭐':'')+(it.rewatch?'🔁':'');
+    if(flags){ p.appendChild(el('div','flag',flags)); }
+    c.appendChild(p);
+
+    var body=el('div','cbody');
+    body.appendChild(el('div','ctitle', it.title+(it.year?' ('+it.year+')':'')));
+    var meta=el('div','cmeta');
+    var d=mainDate(it); if(d) meta.appendChild(el('span',null,'📅 '+fmtDate(d)));
+    if(it.type==='series' && it.seasons && it.seasons.length) meta.appendChild(el('span',null,'· '+it.seasons.length+' сез.'));
+    body.appendChild(meta);
+
+    var chips=el('div','chips');
+    if((it.status||'done')!=='done') chips.appendChild(el('span','chip st',STATUS[it.status]));
+    (it.who||[]).forEach(function(w){ chips.appendChild(el('span','chip',WHO[w])); });
+    if(it.where) chips.appendChild(el('span','chip',WHERE[it.where]));
+    body.appendChild(chips);
+    c.appendChild(body);
+    grid.appendChild(c);
+  });
+}
+
+/* ================= просмотр записи ================= */
+var viewId=null;
+function openView(id){
+  var it=items.filter(function(i){return i.id===id;})[0]; if(!it) return;
+  viewId=id;
+  $('#vTitle').textContent=it.title+(it.year?' ('+it.year+')':'');
+  var h='';
+  if(it.img) h+='<img class="big" src="'+it.img+'" alt="">';
+  h+='<dl>';
+  h+='<dt>Оценка</dt><dd>'+(it.rating?'<span class="bigrate">'+it.rating+'</span> / 10':'—')+'</dd>';
+  h+='<dt>Статус</dt><dd>'+STATUS[it.status||'done']+'</dd>';
+  if(it.type==='series'&&it.seasons&&it.seasons.length){
+    var rows=it.seasons.map(function(s){
+      var per=[fmtDate(s.start),fmtDate(s.end)].filter(Boolean).join(' — ');
+      return 'Сезон '+(s.num||'?')+(per?': '+per:'');
+    }).join('<br>');
+    h+='<dt>Сезоны</dt><dd>'+rows+'</dd>';
+  } else if(it.date){
+    h+='<dt>Дата просмотра</dt><dd>'+fmtDate(it.date)+'</dd>';
+  }
+  if((it.who||[]).length) h+='<dt>С кем</dt><dd>'+it.who.map(function(w){return WHO[w];}).join(', ')+'</dd>';
+  if(it.where) h+='<dt>Где</dt><dd>'+WHERE[it.where]+'</dd>';
+  if((it.tags||[]).length) h+='<dt>Теги</dt><dd>'+esc(it.tags.join(', '))+'</dd>';
+  if(it.fav||it.rewatch) h+='<dt>Отметки</dt><dd>'+[it.fav?'⭐ любимое':'',it.rewatch?'🔁 пересматривала':''].filter(Boolean).join(', ')+'</dd>';
+  if(it.url) h+='<dt>Кинопоиск</dt><dd><a href="'+esc(it.url)+'" target="_blank" rel="noopener noreferrer">открыть ↗</a></dd>';
+  h+='</dl>';
+  if(it.comment) h+='<div class="cmt">'+esc(it.comment)+'</div>';
+  $('#vBody').innerHTML=h;
+  open$('#viewOverlay');
+}
+$('#vEdit').onclick=function(){ close$('#viewOverlay'); openForm(viewId); };
+$('#vDelete').onclick=function(){
+  var it=items.filter(function(i){return i.id===viewId;})[0]; if(!it) return;
+  if(!confirm('Удалить «'+it.title+'»?')) return;
+  items=items.filter(function(i){return i.id!==viewId;});
+  save(); close$('#viewOverlay'); renderTabs(); render(); toast('Запись удалена');
+};
+
+/* ================= форма ================= */
+var editId=null, formImg=null, rating=0, whoSel=[], whereSel='';
+
+var rateBox=$('#fRate');
+for(var n=1;n<=10;n++){
+  (function(v){
+    var b=el('button',null,String(v)); b.type='button';
+    b.onclick=function(){ rating=(rating===v?0:v); syncRate(); };
+    rateBox.appendChild(b);
+  })(n);
+}
+var clr=el('button','clr','без оценки'); clr.type='button';
+clr.onclick=function(){ rating=0; syncRate(); }; rateBox.appendChild(clr);
+function syncRate(){
+  var bs=rateBox.querySelectorAll('button');
+  for(var i=0;i<bs.length;i++){
+    if(bs[i].classList.contains('clr')) continue;
+    bs[i].classList.toggle('on', parseInt(bs[i].textContent,10)<=rating && rating>0);
+  }
+}
+/* с кем: одна / в компании — эксклюзивны; муж+ребёнок совместимы */
+$('#fWho2').addEventListener('click',function(e){
+  var b=e.target.closest('.opt'); if(!b) return;
+  var v=b.dataset.v, has=whoSel.indexOf(v)>=0;
+  if(has){ whoSel=whoSel.filter(function(x){return x!==v;}); }
+  else if(v==='alone'||v==='company'){ whoSel=[v]; }
+  else { whoSel=whoSel.filter(function(x){return x!=='alone'&&x!=='company';}); whoSel.push(v); }
+  syncWho();
+});
+function syncWho(){
+  $('#fWho2').querySelectorAll('.opt').forEach(function(b){ b.classList.toggle('on', whoSel.indexOf(b.dataset.v)>=0); });
+}
+$('#fWhere2').addEventListener('click',function(e){
+  var b=e.target.closest('.opt'); if(!b) return;
+  whereSel = whereSel===b.dataset.v ? '' : b.dataset.v;
+  $('#fWhere2').querySelectorAll('.opt').forEach(function(x){ x.classList.toggle('on', x.dataset.v===whereSel); });
+});
+$('#fFav').onclick=function(){ this.classList.toggle('on'); };
+$('#fRewatch').onclick=function(){ this.classList.toggle('on'); };
+
+/* сезоны */
+function seasonRow(s){
+  s=s||{};
+  var w=el('div','season');
+  w.innerHTML=
+    '<div class="f2" style="max-width:88px"><label>Сезон</label><input type="number" min="1" class="s-num" value="'+(s.num||'')+'"></div>'+
+    '<div class="f2"><label>Начало</label><input type="date" class="s-start" value="'+(s.start||'')+'"></div>'+
+    '<div class="f2"><label>Окончание</label><input type="date" class="s-end" value="'+(s.end||'')+'"></div>';
+  var d=el('button','del','✕'); d.type='button';
+  d.onclick=function(){ w.remove(); };
+  w.appendChild(d);
+  return w;
+}
+$('#addSeason').onclick=function(){
+  var box=$('#seasons');
+  box.appendChild(seasonRow({num:box.children.length+1}));
+};
+function readSeasons(){
+  return Array.prototype.map.call($('#seasons').children,function(w){
+    return {
+      num:  w.querySelector('.s-num').value||'',
+      start:w.querySelector('.s-start').value||'',
+      end:  w.querySelector('.s-end').value||''
+    };
+  }).filter(function(s){ return s.num||s.start||s.end; });
+}
+$('#fType').onchange=function(){ toggleSeries(this.value==='series'); };
+function toggleSeries(on){
+  $('#seasonsBlock').classList.toggle('hide',!on);
+  $('#dateSingle').classList.toggle('hide',on);
+  if(on && !$('#seasons').children.length) $('#seasons').appendChild(seasonRow({num:1}));
+}
+
+/* картинка */
+function compress(file,cb){
+  if(!file || !/^image\//.test(file.type)){ toast('Это не картинка'); return; }
+  var fr=new FileReader();
+  fr.onload=function(e){
+    var img=new Image();
+    img.onload=function(){
+      var max=600, w=img.width, h=img.height, k=Math.min(1,max/Math.max(w,h));
+      w=Math.round(w*k); h=Math.round(h*k);
+      var cv=document.createElement('canvas'); cv.width=w; cv.height=h;
+      cv.getContext('2d').drawImage(img,0,0,w,h);
+      cb(cv.toDataURL('image/jpeg',0.72));
+    };
+    img.onerror=function(){ toast('Не удалось прочитать картинку'); };
+    img.src=e.target.result;
+  };
+  fr.readAsDataURL(file);
+}
+function setImg(d){
+  formImg=d||null;
+  $('#previewWrap').classList.toggle('hide',!d);
+  $('#drop').classList.toggle('hide',!!d);
+  if(d) $('#preview').src=d;
+}
+$('#drop').onclick=function(){ $('#file').click(); };
+$('#file').onchange=function(){ if(this.files[0]) compress(this.files[0],setImg); this.value=''; };
+$('#rmImg').onclick=function(){ setImg(null); };
+['dragenter','dragover'].forEach(function(ev){
+  $('#drop').addEventListener(ev,function(e){ e.preventDefault(); this.classList.add('hover'); });
+});
+['dragleave','drop'].forEach(function(ev){
+  $('#drop').addEventListener(ev,function(e){ e.preventDefault(); this.classList.remove('hover'); });
+});
+$('#drop').addEventListener('drop',function(e){
+  var f=e.dataTransfer.files[0]; if(f) compress(f,setImg);
+});
+document.addEventListener('paste',function(e){
+  if(!$('#formOverlay').classList.contains('open')) return;
+  var it=e.clipboardData && e.clipboardData.items;
+  for(var i=0;it&&i<it.length;i++){
+    if(it[i].type.indexOf('image')===0){ compress(it[i].getAsFile(),setImg); e.preventDefault(); return; }
+  }
+});
+
+function openForm(id){
+  var it=id? items.filter(function(i){return i.id===id;})[0] : null;
+  editId = it? it.id : null;
+  $('#formTitle').textContent = it? 'Изменить запись':'Новая запись';
+  $('#fTitle').value  = it? it.title||'' : '';
+  $('#fYear').value   = it? it.year||''  : '';
+  $('#fType').value   = it? it.type : state.type;
+  $('#fStatusIn').value = it? (it.status||'done') : 'done';
+  $('#fDate').value   = it? it.date||'' : new Date().toISOString().slice(0,10);
+  $('#fUrl').value    = it? it.url||''  : '';
+  $('#fComment').value= it? it.comment||'' : '';
+  $('#fTags').value   = it? (it.tags||[]).join(', ') : '';
+  rating = it? (it.rating||0):0; syncRate();
+  whoSel = it? (it.who||[]).slice():[]; syncWho();
+  whereSel = it? it.where||'':'';
+  $('#fWhere2').querySelectorAll('.opt').forEach(function(x){ x.classList.toggle('on', x.dataset.v===whereSel); });
+  $('#fFav').classList.toggle('on', !!(it&&it.fav));
+  $('#fRewatch').classList.toggle('on', !!(it&&it.rewatch));
+  setImg(it? it.img||null : null);
+  $('#seasons').innerHTML='';
+  if(it && it.seasons) it.seasons.forEach(function(s){ $('#seasons').appendChild(seasonRow(s)); });
+  toggleSeries($('#fType').value==='series');
+  open$('#formOverlay');
+  setTimeout(function(){ $('#fTitle').focus(); },60);
+}
+$('#saveBtn').onclick=function(){
+  var title=$('#fTitle').value.trim();
+  if(!title){ toast('Впишите название'); $('#fTitle').focus(); return; }
+  var type=$('#fType').value;
+  var rec={
+    id: editId||uid(),
+    type: type,
+    title: title,
+    year: $('#fYear').value.trim(),
+    status: $('#fStatusIn').value,
+    rating: rating||0,
+    date: type==='series'? '' : $('#fDate').value,
+    seasons: type==='series'? readSeasons() : [],
+    who: whoSel.slice(),
+    where: whereSel,
+    url: $('#fUrl').value.trim(),
+    comment: $('#fComment').value.trim(),
+    tags: $('#fTags').value.split(',').map(function(s){return s.trim();}).filter(Boolean),
+    fav: $('#fFav').classList.contains('on'),
+    rewatch: $('#fRewatch').classList.contains('on'),
+    img: formImg,
+    createdAt: editId? (items.filter(function(i){return i.id===editId;})[0].createdAt||Date.now()) : Date.now(),
+    updatedAt: Date.now()
+  };
+  var backup=items.slice();
+  if(editId) items=items.map(function(i){ return i.id===editId? rec : i; });
+  else items.unshift(rec);
+  if(!save()){ items=backup; return; }
+  state.type=type;
+  close$('#formOverlay'); renderTabs(); render();
+  toast(editId?'Сохранено':'Добавлено ✓');
+};
+
+/* ================= модалки ================= */
+function open$(sel){ $(sel).classList.add('open'); document.body.style.overflow='hidden'; }
+function close$(sel){ $(sel).classList.remove('open'); document.body.style.overflow=''; }
+document.addEventListener('click',function(e){
+  if(e.target.matches('[data-close]')||e.target.closest('[data-close]')){
+    var ov=e.target.closest('.overlay'); if(ov) close$('#'+ov.id);
+  }
+  /* клик по фону закрывает всё, кроме формы — чтобы не потерять набранное */
+  if(e.target.classList.contains('overlay') && e.target.id!=='formOverlay') close$('#'+e.target.id);
+});
+document.addEventListener('keydown',function(e){
+  if(e.key==='Escape'){
+    document.querySelectorAll('.overlay.open').forEach(function(o){ close$('#'+o.id); });
+  }
+  if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&$('#formOverlay').classList.contains('open')) $('#saveBtn').click();
+});
+$('#addBtn').onclick=function(){ openForm(null); };
+$('#fab').onclick=function(){ openForm(null); };
+$('#menuBtn').onclick=function(){
+  var kb=Math.round((LS.get(KEY)||'').length/1024);
+  var imgs=items.filter(function(i){return i.img;}).length;
+  $('#storageInfo').textContent='Записей: '+items.length+' · с картинками: '+imgs+' · занято ≈ '+kb+' КБ из ~5000 КБ.';
+  open$('#menuOverlay');
+};
+
+/* ================= фильтры ================= */
+$('#q').oninput=function(){ state.q=this.value; render(); };
+$('#fWho').onchange=function(){ state.who=this.value; render(); };
+$('#fWhere').onchange=function(){ state.where=this.value; render(); };
+$('#fStatus').onchange=function(){ state.status=this.value; render(); };
+$('#sort').onchange=function(){ state.sort=this.value; render(); };
+
+/* ================= экспорт / импорт ================= */
+$('#exportBtn').onclick=function(){
+  var blob=new Blob([JSON.stringify({app:'cinediary',version:1,exported:new Date().toISOString(),items:items},null,2)],{type:'application/json'});
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='кинодневник-'+new Date().toISOString().slice(0,10)+'.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); },1000);
+  toast('Файл скачан');
+};
+$('#importBtn').onclick=function(){ $('#importFile').click(); };
+$('#importFile').onchange=function(){
+  var f=this.files[0]; if(!f) return;
+  var fr=new FileReader();
+  fr.onload=function(e){
+    try{
+      var data=JSON.parse(e.target.result);
+      var arr=Array.isArray(data)? data : data.items;
+      if(!Array.isArray(arr)) throw 0;
+      var map={}; items.forEach(function(i){ map[i.id]=i; });
+      var added=0, upd=0;
+      arr.forEach(function(r){
+        if(!r||!r.title) return;
+        if(!r.id) r.id=uid();
+        if(map[r.id]){ Object.assign(map[r.id],r); upd++; }
+        else { items.unshift(r); map[r.id]=r; added++; }
+      });
+      if(save()){ renderTabs(); render(); toast('Добавлено '+added+', обновлено '+upd); }
+    }catch(err){ alert('Не получилось прочитать файл — он должен быть копией из этого приложения.'); }
+  };
+  fr.readAsText(f); this.value='';
+};
+$('#clearBtn').onclick=function(){
+  if(!confirm('Удалить ВСЕ записи без возможности отмены?\nСначала лучше скачать резервную копию.')) return;
+  if(!confirm('Точно удалить все '+items.length+' записей?')) return;
+  items=[]; save(); close$('#menuOverlay'); renderTabs(); render(); toast('Всё очищено');
+};
+
+/* ================= установка как приложения ================= */
+var deferredPrompt=null;
+var isStandalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone===true;
+var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+            (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+
+window.addEventListener('beforeinstallprompt', function(e){
+  e.preventDefault(); deferredPrompt=e; syncInstall();
+});
+window.addEventListener('appinstalled', function(){
+  deferredPrompt=null; isStandalone=true; syncInstall(); toast('Приложение установлено 🎉');
+});
+function syncInstall(){
+  var box=$('#installBox'), btn=$('#installBtn'), hint=$('#installHint');
+  if(isStandalone){
+    btn.classList.add('hide');
+    hint.textContent='Приложение уже установлено — вы открыли его с домашнего экрана.';
+  } else if(deferredPrompt){
+    btn.classList.remove('hide');
+    hint.textContent='Появится значок на домашнем экране, приложение будет работать без интернета.';
+  } else if(isIOS){
+    btn.classList.add('hide');
+    hint.innerHTML='На iPhone: в Safari нажмите «Поделиться» ⬆️ → «На экран «Домой»». В других браузерах iOS кнопка установки недоступна.';
+  } else {
+    btn.classList.add('hide');
+    hint.innerHTML='В меню браузера выберите «Установить приложение» или «Добавить на главный экран». Кнопка появится сама, если браузер это поддерживает.';
+  }
+  box.classList.toggle('hide', false);
+}
+$('#installBtn').onclick=function(){
+  if(!deferredPrompt) return;
+  deferredPrompt.prompt();
+  deferredPrompt.userChoice.then(function(){ deferredPrompt=null; syncInstall(); });
+};
+
+/* ================= офлайн-режим (service worker) ================= */
+if('serviceWorker' in navigator && location.protocol!=='file:'){
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('sw.js').then(function(reg){
+      reg.addEventListener('updatefound', function(){
+        var nw=reg.installing;
+        if(!nw) return;
+        nw.addEventListener('statechange', function(){
+          if(nw.state==='installed' && navigator.serviceWorker.controller) toast('Версия обновлена');
+        });
+      });
+    }).catch(function(){ /* офлайн-кэш недоступен — приложение работает как обычная страница */ });
+  });
+}
+
+/* ================= старт ================= */
+renderTabs(); render(); syncInstall();
+/* ярлык «Добавить просмотр» с домашнего экрана */
+if(/[?&]add=1/.test(location.search)){
+  openForm(null);
+  if(history.replaceState) history.replaceState({},'',location.pathname);
+}
+})();
+</script>
+</body>
+</html>
