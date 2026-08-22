@@ -85,8 +85,29 @@ header{
   border:1px solid var(--line);border-radius:11px;padding:0 12px;height:40px;
 }
 .search input{flex:1;min-width:0;border:none;background:transparent;outline:none;height:100%}
+.filterwrap{position:relative;flex:0 0 auto}
+.fbtn{
+  height:40px;display:flex;align-items:center;gap:6px;padding:0 14px;
+  border:1px solid var(--line);background:var(--card);border-radius:11px;font-weight:500;
+}
+.fbtn:hover{border-color:var(--line2)}
+.fbtn.on{border-color:var(--accent);color:var(--accent)}
+.fbtn .cnt{
+  background:var(--accent);color:#fff;border-radius:20px;min-width:19px;height:19px;
+  display:grid;place-items:center;font-size:11.5px;font-weight:700;padding:0 5px;
+}
+.pop{
+  display:none;position:absolute;right:0;top:calc(100% + 8px);width:250px;z-index:40;
+  background:var(--bg2);border:1px solid var(--line2);border-radius:14px;padding:12px;
+  box-shadow:var(--shadow);
+}
+.pop.open{display:block;animation:pop .14s ease}
+.pop label{display:block;font-size:11.5px;font-weight:600;color:var(--muted);margin:0 0 5px}
+.pop label+select{margin-bottom:11px}
+.pop .btn{width:100%;margin-top:2px}
 select.f{
-  height:40px;border:1px solid var(--line);background:var(--card);border-radius:11px;padding:0 10px;
+  width:100%;height:38px;border:1px solid var(--line2);background:var(--card);
+  border-radius:10px;padding:0 9px;
 }
 .stats{
   display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;
@@ -242,32 +263,44 @@ textarea.inp{height:auto;min-height:82px;padding:10px 12px;resize:vertical;line-
       <span>🔎</span>
       <input id="q" type="search" placeholder="Название, комментарий, тег…">
     </div>
-    <select class="f" id="fWho">
-      <option value="">С кем — все</option>
-      <option value="alone">Одна</option>
-      <option value="husband">С мужем</option>
-      <option value="child">С ребёнком</option>
-      <option value="company">В компании</option>
-    </select>
-    <select class="f" id="fWhere">
-      <option value="">Где — все</option>
-      <option value="laptop">Ноутбук</option>
-      <option value="projector">Проектор</option>
-      <option value="cinema">Кинотеатр</option>
-    </select>
-    <select class="f" id="fStatus">
-      <option value="">Статус — все</option>
-      <option value="done">Просмотрено</option>
-      <option value="watching">Смотрю</option>
-      <option value="dropped">Брошено</option>
-      <option value="planned">Хочу посмотреть</option>
-    </select>
-    <select class="f" id="sort">
-      <option value="added">Сначала новые</option>
-      <option value="date">По дате просмотра</option>
-      <option value="rating">По оценке</option>
-      <option value="title">По названию</option>
-    </select>
+    <div class="filterwrap">
+      <button class="fbtn" id="filterBtn" aria-haspopup="true" aria-expanded="false">
+        <span>⚙️</span> Фильтры <span class="cnt hide" id="fCount">0</span>
+      </button>
+      <div class="pop" id="filterPop">
+        <label>С кем смотрели</label>
+        <select class="f" id="fWho">
+          <option value="">Все</option>
+          <option value="alone">🙂 Одна</option>
+          <option value="husband">💑 С мужем</option>
+          <option value="child">🧒 С ребёнком</option>
+          <option value="company">🎉 В компании</option>
+        </select>
+        <label>Где смотрели</label>
+        <select class="f" id="fWhere">
+          <option value="">Все</option>
+          <option value="laptop">💻 Ноутбук</option>
+          <option value="projector">📽 Проектор</option>
+          <option value="cinema">🍿 Кинотеатр</option>
+        </select>
+        <label>Статус</label>
+        <select class="f" id="fStatus">
+          <option value="">Все</option>
+          <option value="done">Просмотрено</option>
+          <option value="watching">Смотрю</option>
+          <option value="dropped">Брошено</option>
+          <option value="planned">Хочу посмотреть</option>
+        </select>
+        <label>Сортировка</label>
+        <select class="f" id="sort">
+          <option value="added">Сначала новые</option>
+          <option value="date">По дате просмотра</option>
+          <option value="rating">По оценке</option>
+          <option value="title">По названию</option>
+        </select>
+        <button class="btn ghost" id="resetFilters">Сбросить</button>
+      </div>
+    </div>
   </div>
   <div class="stats" id="stats"></div>
   <div class="grid" id="grid"></div>
@@ -806,6 +839,7 @@ document.addEventListener('click',function(e){
 });
 document.addEventListener('keydown',function(e){
   if(e.key==='Escape'){
+    if($('#filterPop').classList.contains('open')){ popOpen(false); return; }
     document.querySelectorAll('.overlay.open').forEach(function(o){ close$('#'+o.id); });
   }
   if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&$('#formOverlay').classList.contains('open')) $('#saveBtn').click();
@@ -821,10 +855,34 @@ $('#menuBtn').onclick=function(){
 
 /* ================= фильтры ================= */
 $('#q').oninput=function(){ state.q=this.value; render(); };
-$('#fWho').onchange=function(){ state.who=this.value; render(); };
-$('#fWhere').onchange=function(){ state.where=this.value; render(); };
-$('#fStatus').onchange=function(){ state.status=this.value; render(); };
-$('#sort').onchange=function(){ state.sort=this.value; render(); };
+$('#fWho').onchange=function(){ state.who=this.value; afterFilter(); };
+$('#fWhere').onchange=function(){ state.where=this.value; afterFilter(); };
+$('#fStatus').onchange=function(){ state.status=this.value; afterFilter(); };
+$('#sort').onchange=function(){ state.sort=this.value; afterFilter(); };
+
+function afterFilter(){ syncFilterBtn(); render(); }
+function syncFilterBtn(){
+  var n=[state.who,state.where,state.status].filter(Boolean).length;
+  var custom=n+(state.sort!=='added'?1:0);
+  var c=$('#fCount');
+  c.textContent=custom; c.classList.toggle('hide', custom===0);
+  $('#filterBtn').classList.toggle('on', custom>0);
+}
+function popOpen(v){
+  $('#filterPop').classList.toggle('open',v);
+  $('#filterBtn').setAttribute('aria-expanded', v?'true':'false');
+}
+$('#filterBtn').onclick=function(e){
+  e.stopPropagation();
+  popOpen(!$('#filterPop').classList.contains('open'));
+};
+$('#filterPop').onclick=function(e){ e.stopPropagation(); };
+document.addEventListener('click',function(){ popOpen(false); });
+$('#resetFilters').onclick=function(){
+  state.who=state.where=state.status=''; state.sort='added';
+  $('#fWho').value=''; $('#fWhere').value=''; $('#fStatus').value=''; $('#sort').value='added';
+  afterFilter(); popOpen(false);
+};
 
 /* ================= экспорт / импорт ================= */
 $('#exportBtn').onclick=function(){
@@ -915,7 +973,7 @@ if('serviceWorker' in navigator && location.protocol!=='file:'){
 }
 
 /* ================= старт ================= */
-renderTabs(); render(); syncInstall();
+renderTabs(); render(); syncFilterBtn(); syncInstall();
 /* ярлык «Добавить просмотр» с домашнего экрана */
 if(/[?&]add=1/.test(location.search)){
   openForm(null);
