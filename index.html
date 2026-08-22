@@ -75,6 +75,7 @@ header{
   border-radius:20px;padding:1px 7px;font-size:11px;font-weight:700;vertical-align:1px;
 }
 .tab.active small{background:var(--accent);color:#fff}
+.tab .short{display:none}
 
 /* ---------- панель фильтров ---------- */
 .wrap{max-width:1180px;margin:0 auto;padding:14px;
@@ -144,6 +145,7 @@ select.f{
 .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:auto;padding-top:4px}
 .chip{font-size:11px;background:var(--bg);border:1px solid var(--line);border-radius:20px;padding:2px 8px;color:var(--muted)}
 .chip.st{border-color:var(--accent);color:var(--accent)}
+.chip.tp{background:var(--line);color:var(--text);border-color:transparent;font-weight:600}
 .empty{
   grid-column:1/-1;text-align:center;padding:60px 20px;color:var(--muted);
   border:1.5px dashed var(--line2);border-radius:var(--r);
@@ -237,6 +239,13 @@ textarea.inp{height:auto;min-height:82px;padding:10px 12px;resize:vertical;line-
 .detail img.big{width:100%;max-height:340px;object-fit:contain;border-radius:14px;margin-bottom:14px;background:var(--card)}
 .bigrate{font-size:30px;font-weight:700;line-height:1}
 @media(max-width:640px){
+  .tabs{gap:0}
+  .tab{padding:9px 5px 12px;font-size:13.5px}
+  .tab small{margin-left:4px;padding:1px 6px}
+  .tab .full{display:none}
+  .tab .short{display:inline}
+  .tab:not(.active) small{display:none}
+  .stats{display:grid;grid-template-columns:1fr 1fr}
   .wrap{padding:12px}
   .grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:11px}
   .add-desktop{display:none}
@@ -462,7 +471,11 @@ textarea.inp{height:auto;min-height:82px;padding:10px 12px;resize:vertical;line-
 
 /* ================= данные ================= */
 var KEY='cinediary.v1', THEME='cinediary.theme';
-var TYPES=[{id:'movie',name:'Фильмы',icon:'🎞'},{id:'series',name:'Сериалы',icon:'📺'},{id:'cartoon',name:'Мультфильмы',icon:'🧸'}];
+var TYPES=[{id:'movie',name:'Фильмы',short:'Фильмы',icon:'🎞',one:'Фильм'},
+           {id:'series',name:'Сериалы',short:'Сериалы',icon:'📺',one:'Сериал'},
+           {id:'cartoon',name:'Мультфильмы',short:'Мульты',icon:'🧸',one:'Мультфильм'}];
+var ALL={id:'all',name:'Всё вместе',short:'Всё',icon:'🗂'};   /* сводный раздел */
+function typeInfo(id){ return TYPES.filter(function(t){return t.id===id;})[0]||{icon:'🎬',one:''}; }
 var WHO={alone:'🙂 одна',husband:'💑 с мужем',child:'🧒 с ребёнком',company:'🎉 в компании'};
 var WHERE={laptop:'💻 ноутбук',projector:'📽 проектор',cinema:'🍿 кинотеатр'};
 var STATUS={done:'Просмотрено',watching:'Смотрю',dropped:'Брошено',planned:'Хочу посмотреть'};
@@ -533,9 +546,11 @@ $('#themeBtn').onclick=function(){
 /* ================= вкладки ================= */
 function renderTabs(){
   var nav=$('#tabs'); nav.innerHTML='';
-  TYPES.forEach(function(t){
+  TYPES.concat([ALL]).forEach(function(t){
     var b=el('button','tab'+(state.type===t.id?' active':''));
-    b.innerHTML=t.icon+' '+t.name+' <small>'+items.filter(function(i){return i.type===t.id;}).length+'</small>';
+    var n=(t.id==='all')? items.length : items.filter(function(i){return i.type===t.id;}).length;
+    b.innerHTML=t.icon+' <span class="full">'+t.name+'</span><span class="short">'+t.short+
+                '</span> <small>'+n+'</small>';
     b.onclick=function(){ state.type=t.id; renderTabs(); render(); };
     nav.appendChild(b);
   });
@@ -545,7 +560,7 @@ function renderTabs(){
 function visible(){
   var q=state.q.trim().toLowerCase();
   return items.filter(function(i){
-    if(i.type!==state.type) return false;
+    if(state.type!=='all' && i.type!==state.type) return false;
     if(state.who && (i.who||[]).indexOf(state.who)<0) return false;
     if(state.where && i.where!==state.where) return false;
     if(state.status && (i.status||'done')!==state.status) return false;
@@ -583,7 +598,7 @@ function render(){
   renderStats(list);
   if(!list.length){
     var e=el('div','empty');
-    var has=items.filter(function(i){return i.type===state.type;}).length;
+    var has=(state.type==='all')? items.length : items.filter(function(i){return i.type===state.type;}).length;
     e.innerHTML='<div>🍿</div>'+(has?'Ничего не найдено — попробуйте изменить фильтры.':'Здесь пока пусто. Добавьте первый просмотр!');
     grid.appendChild(e); return;
   }
@@ -591,7 +606,7 @@ function render(){
     var c=el('div','card'); c.onclick=function(){ openView(it.id); };
     var p=el('div','poster');
     if(it.img){ var im=new Image(); im.src=it.img; im.alt=it.title; p.appendChild(im); }
-    else { var ph=el('div','ph'); ph.textContent=(TYPES.filter(function(t){return t.id===it.type;})[0]||{}).icon||'🎬'; p.appendChild(ph); }
+    else { var ph=el('div','ph'); ph.textContent=typeInfo(it.type).icon; p.appendChild(ph); }
     if(it.rating){ var b=el('div','badge '+rateClass(it.rating), it.rating+'/10'); p.appendChild(b); }
     var flags=(it.fav?'⭐':'')+(it.rewatch?'🔁':'');
     if(flags){ p.appendChild(el('div','flag',flags)); }
@@ -605,6 +620,7 @@ function render(){
     body.appendChild(meta);
 
     var chips=el('div','chips');
+    if(state.type==='all') chips.appendChild(el('span','chip tp',typeInfo(it.type).icon+' '+typeInfo(it.type).one));
     if((it.status||'done')!=='done') chips.appendChild(el('span','chip st',STATUS[it.status]));
     (it.who||[]).forEach(function(w){ chips.appendChild(el('span','chip',WHO[w])); });
     if(it.where) chips.appendChild(el('span','chip',WHERE[it.where]));
@@ -775,7 +791,7 @@ function openForm(id){
   $('#formTitle').textContent = it? 'Изменить запись':'Новая запись';
   $('#fTitle').value  = it? it.title||'' : '';
   $('#fYear').value   = it? it.year||''  : '';
-  $('#fType').value   = it? it.type : state.type;
+  $('#fType').value   = it? it.type : (state.type==='all'? 'movie' : state.type);
   $('#fStatusIn').value = it? (it.status||'done') : 'done';
   $('#fDate').value   = it? it.date||'' : new Date().toISOString().slice(0,10);
   $('#fUrl').value    = it? it.url||''  : '';
@@ -822,7 +838,7 @@ $('#saveBtn').onclick=function(){
   if(editId) items=items.map(function(i){ return i.id===editId? rec : i; });
   else items.unshift(rec);
   if(!save()){ items=backup; return; }
-  state.type=type;
+  if(state.type!=='all') state.type=type;   /* из сводного раздела не выпрыгиваем */
   close$('#formOverlay'); renderTabs(); render();
   toast(editId?'Сохранено':'Добавлено ✓');
 };
